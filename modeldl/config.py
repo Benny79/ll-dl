@@ -14,6 +14,8 @@ DEFAULTS = {
     "registry": "https://registry.ollama.ai",
     "update_branch": "main",
     "user_models": [],           # models you added with "Add model"
+    "sort_col": -1,              # table column last sorted by (-1 = list order)
+    "sort_asc": True,
 }
 
 

@@ -169,6 +169,8 @@ class MainWindow(QMainWindow):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.table_menu)
         h = self.table.horizontalHeader()
+        h.setSectionsClickable(True)
+        h.sectionClicked.connect(self.on_header_click)
         h.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         h.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         h.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
@@ -255,10 +257,76 @@ class MainWindow(QMainWindow):
         d = self.cfg["download_dir"].strip()
         return engine.Store(d) if d else None
 
+    def sort_key(self, m):
+        """Sort key for a model under the current column, or None when it has no value (those go last)."""
+        col, tag = self.cfg["sort_col"], m["tag"]
+        info = self.rows.get(tag, {})
+        st = {"state": "none", "have": 0, "total": None}
+        store = self.store()
+        if store:
+            try:
+                st = store.status(tag)
+            except Exception:
+                pass
+        if col == 0:
+            return tag.lower()
+        if col == 1:
+            return (m["type"].lower(), tag.lower())
+        if col == 2:
+            if st["total"]:
+                return st["total"]
+            return m["size_gb"] * 1024 ** 3 if m.get("size_gb") else None
+        if col == 3:
+            busy = info.get("busy")
+            rank = 0 if busy == "running" else 1 if busy == "queued" else 4 if st["state"] == "done" \
+                else 2 if st["state"] == "partial" else 3
+            return (rank, tag.lower())
+        if col == 4:
+            if info.get("busy") == "running" and info.get("last"):
+                done, total = info["last"][0], info["last"][1]
+                return done / max(total, 1)
+            if st["state"] == "done":
+                return 1.0
+            return st["have"] / st["total"] if st["total"] else 0.0
+        return None
+
+    def sorted_models(self):
+        models = self.all_models()
+        col = self.cfg["sort_col"]
+        if col < 0 or col >= 5:
+            return models
+        keyed = [(self.sort_key(m), m) for m in models]
+        have = sorted((k for k in keyed if k[0] is not None), key=lambda k: k[0],
+                      reverse=not self.cfg["sort_asc"])
+        return [m for _, m in have] + [m for k, m in keyed if k is None]
+
+    def update_sort_indicator(self):
+        h = self.table.horizontalHeader()
+        col = self.cfg["sort_col"]
+        if 0 <= col < 5:
+            h.setSortIndicatorShown(True)
+            h.setSortIndicator(col, Qt.SortOrder.AscendingOrder if self.cfg["sort_asc"]
+                               else Qt.SortOrder.DescendingOrder)
+        else:
+            h.setSortIndicatorShown(False)
+
+    def on_header_click(self, col):
+        if col >= 5:                      # the button column
+            return
+        if self.cfg["sort_col"] == col:
+            self.cfg["sort_asc"] = not self.cfg["sort_asc"]
+        else:
+            self.cfg["sort_col"], self.cfg["sort_asc"] = col, True
+        config.save(self.cfg)
+        self.fill_table()
+
     def fill_table(self):
+        """(Re)builds the rows in the current sort order, keeping the state of anything queued or running."""
+        old = self.rows
+        models = self.sorted_models()
         self.table.setRowCount(0)
         self.rows = {}
-        for m in self.all_models():
+        for m in models:
             r = self.table.rowCount()
             self.table.insertRow(r)
             self.table.setRowHeight(r, 38)
@@ -276,8 +344,11 @@ class MainWindow(QMainWindow):
             btn = QPushButton("Download")
             btn.clicked.connect(lambda _=False, t=m["tag"]: self.on_button(t))
             self.table.setCellWidget(r, 5, btn)
-            self.rows[m["tag"]] = {"row": r, "bar": bar, "btn": btn, "approx": m.get("size_gb"), "busy": None}
+            prev = old.get(m["tag"], {})
+            self.rows[m["tag"]] = {"row": r, "bar": bar, "btn": btn, "approx": m.get("size_gb"),
+                                   "busy": prev.get("busy"), "error": prev.get("error"), "last": prev.get("last")}
             self.refresh_row(m["tag"])
+        self.update_sort_indicator()
 
     def refresh_row(self, tag):
         info = self.rows.get(tag)
@@ -302,7 +373,15 @@ class MainWindow(QMainWindow):
         if busy == "queued":
             status, text, label = "Queued", "Waiting for its turn", "Cancel"
         elif busy == "running":
-            return                                    # the progress signal owns this row
+            btn.setText("Stop")
+            btn.setIcon(icon("process-stop"))
+            btn.setEnabled(True)
+            if info.get("last"):
+                self.render_progress(tag, *info["last"])
+            else:
+                self.table.item(r, 3).setText("Starting")
+                bar.setFormat("Reading the file list…")
+            return
         elif st["state"] == "done":
             status, text, label = "Downloaded", "Complete", "Downloaded"
             bar.setValue(1000)
@@ -376,6 +455,7 @@ class MainWindow(QMainWindow):
         if not info:
             return self.start_next()
         info["busy"] = "running"
+        info["last"] = None
         self.current = tag
         info["btn"].setText("Stop")
         info["btn"].setIcon(icon("process-stop"))
@@ -393,6 +473,11 @@ class MainWindow(QMainWindow):
         info = self.rows.get(tag)
         if not info:
             return
+        info["last"] = (done, total, text, speed)
+        self.render_progress(tag, done, total, text, speed)
+
+    def render_progress(self, tag, done, total, text, speed):
+        info = self.rows[tag]
         info["bar"].setValue(done * 1000 // max(total, 1))
         verifying = text.startswith("Verifying")
         self.table.item(info["row"], 3).setText("Verifying" if verifying else "Downloading")
@@ -417,8 +502,11 @@ class MainWindow(QMainWindow):
         info = self.rows.get(tag)
         if info:
             info["busy"] = None
+            info["last"] = None
             info["error"] = None if ok or msg == "Stopped" else msg
             self.refresh_row(tag)
+            if self.cfg["sort_col"] in (3, 4):        # status/progress order just changed
+                self.fill_table()
         self.log(f"{tag}: {'finished' if ok else (msg or 'stopped')}")
         if not ok and msg and msg != "Stopped":
             self.statusBar().showMessage(f"{tag}: {msg}", 15000)

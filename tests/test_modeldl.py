@@ -374,6 +374,61 @@ class GuiTests(unittest.TestCase):
         self.win.stop_all()
         self.assertTrue(self.wait_until(lambda: self.win.thread is None))
 
+    def names(self):
+        return [self.win.table.item(r, 0).text() for r in range(self.win.table.rowCount())]
+
+    def test_click_each_header_sorts_and_second_click_reverses(self):
+        w = self.win
+        w.on_header_click(0)
+        self.assertEqual(self.names(), sorted(self.names(), key=str.lower))
+        w.on_header_click(0)
+        self.assertEqual(self.names(), sorted(self.names(), key=str.lower, reverse=True))
+        w.on_header_click(1)
+        types = [w.table.item(r, 1).text() for r in range(w.table.rowCount())]
+        self.assertEqual(types, sorted(types, key=str.lower))
+        w.on_header_click(2)
+        sizes = [w.rows[n]["approx"] for n in self.names()]
+        self.assertEqual(sizes, sorted(sizes))
+        w.on_header_click(2)
+        sizes = [w.rows[n]["approx"] for n in self.names()]
+        self.assertEqual(sizes, sorted(sizes, reverse=True))
+        self.assertEqual(self.win.table.horizontalHeader().sortIndicatorSection(), 2)
+
+    def test_status_and_progress_sort_put_downloaded_where_expected(self):
+        w = self.win
+        w.rows["phi4-mini"]["btn"].click()
+        self.assertTrue(self.wait_until(lambda: w.thread is None and not w.queue))
+        w.on_header_click(3)                               # status ascending: downloaded last
+        self.assertEqual(self.names()[-1], "phi4-mini")
+        w.on_header_click(3)
+        self.assertEqual(self.names()[0], "phi4-mini")
+        w.on_header_click(4)                               # progress ascending: finished last
+        self.assertEqual(self.names()[-1], "phi4-mini")
+
+    def test_button_column_is_not_sortable_and_sort_is_remembered(self):
+        w = self.win
+        w.on_header_click(5)
+        self.assertEqual(w.cfg["sort_col"], -1)
+        w.on_header_click(1)
+        from modeldl import config
+        self.assertEqual(config.load()["sort_col"], 1)
+
+    def test_sorting_keeps_a_running_download_alive(self):
+        w = self.win
+        w.speed.setValue(0.4)
+        w.rows["qwen2.5-coder:14b"]["btn"].click()
+        self.assertTrue(self.wait_until(lambda: w.rows["qwen2.5-coder:14b"]["bar"].value() > 20, secs=10))
+        w.on_header_click(0)
+        w.on_header_click(0)
+        info = w.rows["qwen2.5-coder:14b"]
+        self.assertEqual(info["btn"].text(), "Stop")
+        self.assertEqual(w.table.item(info["row"], 3).text(), "Downloading")
+        self.assertGreater(info["bar"].value(), 0)
+        before = info["bar"].value()
+        self.assertTrue(self.wait_until(lambda: w.rows["qwen2.5-coder:14b"]["bar"].value() > before, secs=10))
+        info["btn"].click()                                # still stoppable after the re-sort
+        self.assertTrue(self.wait_until(lambda: w.thread is None))
+
     def test_no_folder_asks_for_one(self):
         from modeldl import config
         self.win.cfg["download_dir"] = ""
