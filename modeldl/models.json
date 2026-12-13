@@ -1,0 +1,14 @@
+[
+  {"tag": "qwen2.5-coder:14b",   "type": "Coding",    "size_gb": 9.0,  "note": "Best coding fit for one P100."},
+  {"tag": "qwen3.5:9b",          "type": "Thinking",  "size_gb": 6.6,  "note": "Multimodal with tools and thinking. Also reads images."},
+  {"tag": "magistral:24b",       "type": "Thinking",  "size_gb": 14.0, "note": "Mistral reasoning model. Tight on 16GB, cap context near 40K."},
+  {"tag": "qwen3-vl:8b",         "type": "Vision",    "size_gb": 6.1,  "note": "OCR, screenshots and UI. Best pick for reading documents."},
+  {"tag": "llama3.2-vision:11b", "type": "Vision",    "size_gb": 7.9,  "note": "Older, but well supported."},
+  {"tag": "llama3.1:8b",         "type": "General",   "size_gb": 4.9,  "note": "Safe 8B default."},
+  {"tag": "mistral:7b",          "type": "General",   "size_gb": 4.1,  "note": "Legacy, Apache 2.0."},
+  {"tag": "granite4.2:8b",       "type": "General",   "size_gb": 5.3,  "note": "Good at RAG and structured JSON."},
+  {"tag": "lfm2.5:8b",           "type": "General",   "size_gb": 5.2,  "note": "Fast on-device agents."},
+  {"tag": "phi4-mini",           "type": "General",   "size_gb": 2.5,  "note": "Small on-device reasoning."},
+  {"tag": "mistral-nemo:12b",    "type": "General",   "size_gb": 7.1,  "note": "Step up from 8B."},
+  {"tag": "nomic-embed-text",    "type": "Embedding", "size_gb": 0.27, "note": "Long-time local RAG default."}
+]
