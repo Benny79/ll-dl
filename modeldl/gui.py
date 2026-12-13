@@ -64,7 +64,7 @@ class TaskThread(QThread):
 
 
 class DownloadThread(QThread):
-    progress = pyqtSignal(str, int, int, str, float)      # model, done, total, text, bytes per second
+    progress = pyqtSignal(str, object, object, str, float)   # model, done, total (object: sizes pass 2 GB), text, bytes/s
     log = pyqtSignal(str)
     finished_model = pyqtSignal(str, bool, str)           # model, ok, message
 
@@ -387,7 +387,7 @@ class MainWindow(QMainWindow):
             bar.setValue(1000)
         elif st["state"] == "partial":
             status, text, label = "Partial", f"{fmt_size(st['have'])} of {fmt_size(total)}", "Resume"
-            bar.setValue(st["have"] * 1000 // max(total, 1))
+            bar.setValue(max(0, min(1000, int(st["have"] * 1000 // max(total, 1)))))
         else:
             status, text, label = "Not downloaded", "", "Download"
             bar.setValue(0)
@@ -478,7 +478,7 @@ class MainWindow(QMainWindow):
 
     def render_progress(self, tag, done, total, text, speed):
         info = self.rows[tag]
-        info["bar"].setValue(done * 1000 // max(total, 1))
+        info["bar"].setValue(max(0, min(1000, int(done * 1000 // max(total, 1)))))
         verifying = text.startswith("Verifying")
         self.table.item(info["row"], 3).setText("Verifying" if verifying else "Downloading")
         self.table.item(info["row"], 2).setText(fmt_size(total))
@@ -704,7 +704,24 @@ class MainWindow(QMainWindow):
         e.accept()
 
 
+def _install_crash_guard():
+    """PyQt6 aborts the whole program when a slot raises. Log it and keep the window open instead."""
+    import traceback
+
+    def hook(kind, value, tb):
+        text = "".join(traceback.format_exception(kind, value, tb))
+        sys.stderr.write(text)
+        try:
+            config.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            with open(config.CONFIG_DIR / "crash.log", "a") as f:
+                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\n{text}\n")
+        except OSError:
+            pass
+    sys.excepthook = hook
+
+
 def run() -> int:
+    _install_crash_guard()
     app = QApplication(sys.argv)
     app.setApplicationName("LLM Model Downloader")
     w = MainWindow()

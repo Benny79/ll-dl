@@ -429,6 +429,35 @@ class GuiTests(unittest.TestCase):
         info["btn"].click()                                # still stoppable after the re-sort
         self.assertTrue(self.wait_until(lambda: w.thread is None))
 
+    def test_models_over_2gb_show_progress_without_crashing(self):
+        """Regression: sizes above 2 GB (phi4-mini is 2.5 GB) overflowed a 32-bit Qt signal."""
+        from modeldl import engine
+        real = engine.download_model
+        reported, release = threading.Event(), threading.Event()
+
+        def fake(store, model, registry, throttle, progress, cancel, verify, log):
+            progress(1_250_000_000, 2_491_874_624, "Downloading")
+            reported.set()
+            release.wait(5)
+        engine.download_model = fake
+        try:
+            w = self.win
+            w.rows["phi4-mini"]["btn"].click()
+            self.assertTrue(self.wait_until(lambda: reported.is_set()))
+            info = w.rows["phi4-mini"]
+            self.assertTrue(self.wait_until(lambda: info["bar"].value() == 501))
+            self.assertIn("1.2 GB of 2.3 GB", info["bar"].format())
+            release.set()
+            self.assertTrue(self.wait_until(lambda: w.thread is None))
+        finally:
+            engine.download_model = real
+
+    def test_a_crashing_slot_does_not_kill_the_app(self):
+        from modeldl import gui
+        gui._install_crash_guard()
+        import sys
+        self.assertIsNot(sys.excepthook, sys.__excepthook__)
+
     def test_no_folder_asks_for_one(self):
         from modeldl import config
         self.win.cfg["download_dir"] = ""
