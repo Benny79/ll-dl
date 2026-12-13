@@ -1,0 +1,36 @@
+<!DOCTYPE Menu PUBLIC '-//freedesktop//DTD Menu 1.0//EN' 'http://www.freedesktop.org/standards/menu-spec/menu-1.0.dtd'>
+<Menu>
+ <Menu>
+  <Name>Homebrew</Name>
+  <Directory>Homebrew.directory</Directory>
+  <Layout>
+   <Merge type="files"/>
+   <Filename>llm-deal-hunter.desktop</Filename>
+   <Filename>logi-control.desktop</Filename>
+  </Layout>
+  <Include>
+   <Filename>llm-deal-hunter.desktop</Filename>
+   <Filename>logi-control.desktop</Filename>
+  </Include>
+ </Menu>
+ <Layout>
+  <Merge type="menus"/>
+  <Menuname>Homebrew</Menuname>
+  <Menuname>Utilities</Menuname>
+ </Layout>
+ <Menu>
+  <Name>Utilities</Name>
+  <Layout>
+   <Merge type="files"/>
+   <Filename>vim.desktop</Filename>
+  </Layout>
+  <Exclude>
+   <Filename>llm-deal-hunter.desktop</Filename>
+   <Filename>logi-control.desktop</Filename>
+  </Exclude>
+ </Menu>
+ <Menu>
+  <Name>Help</Name>
+  <Deleted/>
+ </Menu>
+</Menu>

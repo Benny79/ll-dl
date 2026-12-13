@@ -386,3 +386,62 @@ class GuiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HomebrewMenuTests(unittest.TestCase):
+    FIX = Path(__file__).parent / "fixtures" / "kmenuedit.menu"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.menu = self.tmp / "applications-kmenuedit.menu"
+        shutil.copy(self.FIX, self.menu)
+        from modeldl import app
+        self.app = app
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_adds_to_homebrew_and_excludes_from_utilities(self):
+        self.assertEqual(self.app.add_to_homebrew_menu(self.menu), "added")
+        text = self.menu.read_text()
+        import xml.dom.minidom
+        xml.dom.minidom.parseString(text.split("\n", 1)[1])        # still valid XML
+        homebrew = text.split("<Name>Utilities</Name>")[0]
+        self.assertEqual(homebrew.count(self.app.DESKTOP_NAME), 2)          # Layout and Include
+        utilities = text.split("<Name>Utilities</Name>")[1].split("</Menu>")[0]
+        excl = utilities.split("<Exclude>")[1]
+        self.assertIn(self.app.DESKTOP_NAME, excl)
+        self.assertIn("llm-deal-hunter.desktop", excl)                      # existing entries kept
+        self.assertTrue((self.tmp / "applications-kmenuedit.menu.bak").exists())
+
+    def test_running_twice_changes_nothing_more(self):
+        self.app.add_to_homebrew_menu(self.menu)
+        once = self.menu.read_text()
+        self.assertEqual(self.app.add_to_homebrew_menu(self.menu), "already there")
+        self.assertEqual(self.menu.read_text(), once)
+
+    def test_no_homebrew_group_or_menu_file(self):
+        self.menu.write_text("<Menu><Menu><Name>Utilities</Name></Menu></Menu>")
+        self.assertEqual(self.app.add_to_homebrew_menu(self.menu), "no Homebrew group")
+        self.assertEqual(self.app.add_to_homebrew_menu(self.tmp / "nope.menu"), "no menu file")
+
+    def test_utilities_without_exclude_gets_one(self):
+        t = self.menu.read_text().replace("<Exclude>\n   <Filename>llm-deal-hunter.desktop</Filename>\n"
+                                          "   <Filename>logi-control.desktop</Filename>\n  </Exclude>\n", "")
+        self.menu.write_text(t)
+        self.assertEqual(self.app.add_to_homebrew_menu(self.menu), "added")
+        import xml.dom.minidom
+        xml.dom.minidom.parseString(self.menu.read_text().split("\n", 1)[1])
+        self.assertIn("<Exclude>", self.menu.read_text())
+
+    def test_install_shortcut_writes_launcher_and_menu(self):
+        env = dict(os.environ, XDG_DATA_HOME=str(self.tmp / "data"), XDG_CONFIG_HOME=str(self.tmp / "cfg"))
+        (self.tmp / "cfg" / "menus").mkdir(parents=True)
+        shutil.copy(self.FIX, self.tmp / "cfg" / "menus" / "applications-kmenuedit.menu")
+        r = subprocess.run(["python3", "-m", "modeldl", "install-shortcut"], env=env, capture_output=True,
+                           text=True, cwd=Path(__file__).parent.parent)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        d = (self.tmp / "data" / "applications" / self.app.DESKTOP_NAME).read_text()
+        self.assertIn("modeldl.sh", d)
+        self.assertIn("[1/3]", r.stdout)
+        self.assertIn(self.app.DESKTOP_NAME, (self.tmp / "cfg" / "menus" / "applications-kmenuedit.menu").read_text())

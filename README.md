@@ -17,6 +17,6 @@ cd ~/ll-dl && ./modeldl.sh
 * **Check updates:** fetches from this repo and fast-forwards. Settings live in
   `~/.config/llm-model-downloader`, so updating never touches them.
 * The model list is `modeldl/models.json`.
-  `cd ~/ll-dl && ./modeldl.sh install-shortcut` adds a launcher to the application menu.
+  `cd ~/ll-dl && ./modeldl.sh install-shortcut` adds a launcher to the application menu (in the Homebrew group if you have one).
 
 Tests: `cd ~/ll-dl && python3 -m unittest discover -s tests`
