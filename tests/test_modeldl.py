@@ -309,7 +309,7 @@ class GuiTests(unittest.TestCase):
         return False
 
     def test_lists_every_model_with_a_button(self):
-        self.assertEqual(self.win.table.rowCount(), 14)
+        self.assertEqual(self.win.table.rowCount(), 16)
         self.assertEqual(self.win.rows["phi4-mini"]["btn"].text(), "Download")
 
     def test_download_button_fills_the_bar_and_marks_done(self):

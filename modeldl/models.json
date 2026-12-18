@@ -12,5 +12,7 @@
   {"tag": "mistral-nemo:12b",    "type": "General",   "size_gb": 7.1,  "note": "Step up from 8B."},
   {"tag": "nomic-embed-text",    "type": "Embedding", "size_gb": 0.27, "note": "Long-time local RAG default."},
   {"tag": "orcarouter/Qwen4-35B-A3B-abliterated:mix-31g", "type": "Uncensored", "size_gb": 30.9, "note": "Qwen4 35B-A3B, refusals removed. Big: needs 32GB RAM plus GPU offload; best with a 2nd card."},
-  {"tag": "huihui_ai/Qwen4-abliterated:35b-a3b-UD-IQ1_S", "type": "Uncensored", "size_gb": 22.0, "note": "Qwen4 35B-A3B, refusals removed. Very low-bit (IQ1_S), so expect lower quality."}
+  {"tag": "huihui_ai/Qwen4-abliterated:35b-a3b-UD-IQ1_S", "type": "Uncensored", "size_gb": 22.0, "note": "Qwen4 35B-A3B, refusals removed. Very low-bit (IQ1_S), so expect lower quality."},
+  {"tag": "nemotron-3-nano:30b",    "type": "Thinking", "size_gb": 24.0, "note": "NVIDIA 30B MoE, ~3B active, tools + thinking. Too big for one 16GB card alone; needs RAM offload."},
+  {"tag": "nemotron-3-nano:4b-q8_0", "type": "Thinking", "size_gb": 4.2,  "note": "NVIDIA small 4B, tools + thinking. Fits the P100 easily."}
 ]
