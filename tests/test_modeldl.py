@@ -159,6 +159,16 @@ class EngineTests(unittest.TestCase):
         run_dl(self.store, "alpha:7b", self.reg, verify=False)
         self.assertTrue(self.store.blob(hexes[1]).exists())
 
+    def test_community_model_uses_its_own_namespace(self):
+        self.reg.add_model("mixq:1b", [50, 1000])
+        run_dl(self.store, "someuser/mixq:1b", self.reg)
+        self.assertTrue(all(p.startswith("/v2/someuser/mixq/") for p, _ in self.reg.requests))
+        self.assertTrue((self.store.root / "manifests" / "registry.ollama.ai" / "someuser" / "mixq" / "1b").exists())
+        self.assertEqual(self.store.status("someuser/mixq:1b")["state"], "done")
+        for bad in ("a/b/c:1", "../x:1", "a/..:1", "/x:1"):
+            with self.assertRaises(engine.DownloadError):
+                engine.split_model(bad)
+
     def test_missing_model(self):
         with self.assertRaises(engine.DownloadError) as cm:
             run_dl(self.store, "nope:1b", self.reg)
@@ -299,7 +309,7 @@ class GuiTests(unittest.TestCase):
         return False
 
     def test_lists_every_model_with_a_button(self):
-        self.assertEqual(self.win.table.rowCount(), 12)
+        self.assertEqual(self.win.table.rowCount(), 14)
         self.assertEqual(self.win.rows["phi4-mini"]["btn"].text(), "Download")
 
     def test_download_button_fills_the_bar_and_marks_done(self):

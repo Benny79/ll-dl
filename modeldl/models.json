@@ -10,5 +10,7 @@
   {"tag": "lfm2.5:8b",           "type": "General",   "size_gb": 5.2,  "note": "Fast on-device agents."},
   {"tag": "phi4-mini",           "type": "General",   "size_gb": 2.5,  "note": "Small on-device reasoning."},
   {"tag": "mistral-nemo:12b",    "type": "General",   "size_gb": 7.1,  "note": "Step up from 8B."},
-  {"tag": "nomic-embed-text",    "type": "Embedding", "size_gb": 0.27, "note": "Long-time local RAG default."}
+  {"tag": "nomic-embed-text",    "type": "Embedding", "size_gb": 0.27, "note": "Long-time local RAG default."},
+  {"tag": "orcarouter/Qwen4-35B-A3B-abliterated:mix-31g", "type": "Uncensored", "size_gb": 30.9, "note": "Qwen4 35B-A3B, refusals removed. Big: needs 32GB RAM plus GPU offload; best with a 2nd card."},
+  {"tag": "huihui_ai/Qwen4-abliterated:35b-a3b-UD-IQ1_S", "type": "Uncensored", "size_gb": 22.0, "note": "Qwen4 35B-A3B, refusals removed. Very low-bit (IQ1_S), so expect lower quality."}
 ]

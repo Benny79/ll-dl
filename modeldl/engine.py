@@ -38,9 +38,16 @@ class DownloadError(Exception):
 def split_model(model: str) -> tuple:
     name, _, tag = model.partition(":")
     tag = tag or "latest"
-    if not _NAME_RE.match(name) or not _NAME_RE.match(tag):
+    parts = name.split("/")        # "llama3.1" or a community "user/model"
+    if (len(parts) > 2 or not all(_NAME_RE.match(x) and x not in (".", "..") for x in parts)
+            or not _NAME_RE.match(tag)):
         raise DownloadError(f"'{model}' is not a valid model name.")
     return name, tag
+
+
+def repo_path(name: str) -> str:
+    """Where the registry keeps a model: official ones sit under 'library/'."""
+    return name if "/" in name else f"library/{name}"
 
 
 class Throttle:
@@ -87,10 +94,10 @@ class Store:
         return self.root / "blobs" / f"sha256-{hexd}"
 
     def manifest(self, name: str, tag: str) -> Path:
-        return self.root / "manifests" / "registry.ollama.ai" / "library" / name / tag
+        return self.root / "manifests" / "registry.ollama.ai" / repo_path(name) / tag
 
     def cache(self, name: str, tag: str) -> Path:
-        return self.root / ".modeldl" / f"{name}__{tag}.json"
+        return self.root / ".modeldl" / f"{name.replace('/', '~')}__{tag}.json"
 
     def save_plan(self, name: str, tag: str, raw: bytes) -> None:
         p = self.cache(name, tag)
@@ -153,7 +160,7 @@ def _sleep(cancel: threading.Event, secs: float) -> None:
 
 
 def fetch_manifest(registry: str, name: str, tag: str, timeout: int = 20) -> bytes:
-    req = urllib.request.Request(f"{registry}/v2/library/{name}/manifests/{tag}",
+    req = urllib.request.Request(f"{registry}/v2/{repo_path(name)}/manifests/{tag}",
                                  headers={"Accept": ACCEPT, "User-Agent": UA})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -162,7 +169,7 @@ def fetch_manifest(registry: str, name: str, tag: str, timeout: int = 20) -> byt
         e.close()
         if e.code == 404:
             raise DownloadError(f"'{name}:{tag}' was not found on the registry. "
-                                "The name may have changed on ollama.com/library.")
+                                "The name may have changed on ollama.com.")
         raise DownloadError(f"The registry answered with error {e.code}.")
     except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
         raise ConnectionError(f"Couldn't reach the registry: {e}")
@@ -246,7 +253,7 @@ def download_model(store: Store, model: str, registry: str, throttle: Throttle, 
     for h, s in plan:
         if _complete(store.blob(h), s):
             continue
-        _fetch_blob(f"{registry}/v2/library/{name}/blobs/sha256:{h}", store.blob(h), s, h,
+        _fetch_blob(f"{registry}/v2/{repo_path(name)}/blobs/sha256:{h}", store.blob(h), s, h,
                     throttle, cancel, state, tick, verify, log, model)
 
     mp = store.manifest(name, tag)

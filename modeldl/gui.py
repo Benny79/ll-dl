@@ -21,7 +21,7 @@ from PyQt6.QtWidgets import (
 from . import PKG, ROOT, config, engine, get_version, updater
 
 COLS = ["Model", "Type", "Size", "Status", "Progress", ""]
-TAG_RE = re.compile(r"^[A-Za-z0-9._-]+(:[A-Za-z0-9._-]+)?$")
+TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)?(:[A-Za-z0-9._-]+)?$")
 
 
 def icon(name: str) -> QIcon:
@@ -539,7 +539,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ list editing
     def add_model(self):
         tag, ok = QInputDialog.getText(self, "Add model",
-                                       "Ollama model name, for example llama3.2:3b\n(see ollama.com/library):")
+                                       "Ollama model name, for example llama3.2:3b\nor a community one like user/model:tag (see ollama.com):")
         tag = tag.strip()
         if not ok or not tag:
             return
